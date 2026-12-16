@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+alembic
+pydantic
+pydantic-settings
+pyjwt[crypto]
+pwdlib[argon2]
+python-multipart
+redis
+httpx
+pytest
+pytest-asyncio
+email-validator
