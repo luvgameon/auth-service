@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,11 @@ class Settings(BaseSettings):
 
     JWT_PRIVATE_KEY_PATH: str = "keys/private.pem"
     JWT_PUBLIC_KEY_PATH: str = "keys/public.pem"
+
+    HEALTH_CHECK_SCHEDULER_ENABLED: bool = True
+    HEALTH_DB_URL: str = "http://127.0.0.1:8000/health/db"
+    HEALTH_CHECK_INTERVAL_MINUTES: float = Field(default=10.0, gt=0)
+    HEALTH_CHECK_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
