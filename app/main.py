@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends
 from app.api.v1.auth import router as auth_router
+from app.api.v1.user import router as user_router
 from datetime import datetime, timezone
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,7 @@ app = FastAPI(
 )
 
 app.include_router(auth_router)
+app.include_router(user_router)
 
 
 @app.get("/")
