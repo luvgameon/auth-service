@@ -19,6 +19,13 @@ from fastapi import Request
 
 from app.core.redis_client import get_redis_client
 from app.services.rate_limit_service import RateLimitService
+from app.schemas.password_reset import (
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    PasswordResetResponse,
+)
+
+from app.services.password_reset_service import PasswordResetService
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 
@@ -43,11 +50,13 @@ async def login_user(
     request: LoginRequest,
     http_request: Request,
     db: AsyncSession = Depends(get_db),
+    
 ):
 
     ip_address = http_request.client.host if http_request.client else "unknown"
 
     device_name = http_request.headers.get("user-agent", "unknown")[:255]
+    user_agent = http_request.headers.get("user-agent","")[:500]
 
     rate_limit_service = RateLimitService(get_redis_client())
 
@@ -62,6 +71,7 @@ async def login_user(
         request=request,
         ip_address=ip_address,
         device_name=device_name,
+        user_agent=user_agent,
         context=get_audit_context(http_request),
     )
 
@@ -110,3 +120,52 @@ async def logout_all(
     await service.logout_all(user_id=auth.user.id)
 
     return LogoutResponse(message="Logged out from all devices successfully")
+
+
+@router.post(
+    "/forgot-password",
+    response_model=PasswordResetResponse,
+)
+async def forgot_password(
+    request: ForgotPasswordRequest,
+    http_request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+
+    ip_address = http_request.client.host if http_request.client else "unknown"
+
+    rate_limit_service = RateLimitService(get_redis_client())
+
+    await rate_limit_service.check_forgot_password_limits(
+        ip_address=ip_address,
+        email=request.email,
+    )
+
+    service = PasswordResetService(db)
+
+    await service.forgot_password(email=request.email)
+
+    return PasswordResetResponse(
+        message=(
+            "If the email is registered, password reset instructions will be sent."
+        )
+    )
+
+
+@router.post(
+    "/reset-password",
+    response_model=PasswordResetResponse,
+)
+async def reset_password(
+    request: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+):
+
+    service = PasswordResetService(db)
+
+    await service.reset_password(
+        token=request.token,
+        new_password=request.new_password,
+    )
+
+    return PasswordResetResponse(message="Password reset successfully")
