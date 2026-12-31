@@ -30,6 +30,7 @@ class TokenService:
         device_name: str | None = None,
         ip_address: str | None = None,
         context: AuditContext | None = None,
+        user_agent: str | None = None,
     ) -> TokenResponse:
 
         now = datetime.now(timezone.utc)
@@ -42,6 +43,7 @@ class TokenService:
                 expires_at=expires_at,
                 device_name=device_name,
                 ip_address=ip_address,
+                user_agent=user_agent,
             )
 
             raw_refresh_token = generate_refresh_token()

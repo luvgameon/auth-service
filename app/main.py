@@ -12,6 +12,7 @@ from app.api.v1.applications import router as applications_router
 from app.api.v1.roles import router as roles_router
 from app.api.v1.permissions import router as permissions_router
 from app.api.v1.audit import router as audit_router
+from app.api.pages import router as pages_router
 from app.core.scheduler import (
     start_health_check_scheduler,
     stop_health_check_scheduler,
@@ -20,6 +21,7 @@ from app.db.session import get_db
 import uuid
 
 from fastapi import Request
+from app.api.v1.sessions import router as sessions_router
 
 
 @asynccontextmanager
@@ -44,9 +46,9 @@ app.include_router(user_router)
 app.include_router(applications_router)
 app.include_router(roles_router)
 app.include_router(permissions_router)
-
-
 app.include_router(audit_router)
+app.include_router(pages_router)
+app.include_router(sessions_router)
 
 
 @app.middleware("http")

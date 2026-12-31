@@ -20,6 +20,7 @@ class SessionRepository:
         expires_at: datetime,
         device_name: str | None = None,
         ip_address: str | None = None,
+        user_agent: str | None = None,
     ) -> UserSession:
 
         session = UserSession(
@@ -27,6 +28,7 @@ class SessionRepository:
             expires_at=expires_at,
             device_name=device_name,
             ip_address=ip_address,
+            user_agent=user_agent,
         )
 
         self.db.add(session)

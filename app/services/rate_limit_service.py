@@ -23,6 +23,7 @@ class RateLimitService:
         key: str,
         limit: int,
         window_seconds: int,
+        detail: str,
     ) -> None:
 
         # Lua script ensures increment and expiration are atomic.
@@ -54,7 +55,7 @@ class RateLimitService:
         if current > limit:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many login attempts. Try again later.",
+                detail=detail,
                 headers={"Retry-After": str(window_seconds)},
             )
 
@@ -68,14 +69,44 @@ class RateLimitService:
 
         email_key = "iam:login:email:" + self._hash_identifier(email.lower())
 
+        detail = "Too many login attempts. Try again later."
+
         await self._check_limit(
             ip_key,
             settings.LOGIN_IP_RATE_LIMIT,
             settings.LOGIN_RATE_WINDOW_SECONDS,
+            detail,
         )
 
         await self._check_limit(
             email_key,
             settings.LOGIN_EMAIL_RATE_LIMIT,
             settings.LOGIN_RATE_WINDOW_SECONDS,
+            detail,
+        )
+
+    async def check_forgot_password_limits(
+        self,
+        ip_address: str,
+        email: str,
+    ) -> None:
+
+        ip_key = "iam:forgot-password:ip:" + self._hash_identifier(ip_address)
+
+        email_key = "iam:forgot-password:email:" + self._hash_identifier(email.lower())
+
+        detail = "Too many password reset requests. Try again later."
+
+        await self._check_limit(
+            ip_key,
+            settings.PASSWORD_RESET_IP_RATE_LIMIT,
+            settings.PASSWORD_RESET_RATE_WINDOW_SECONDS,
+            detail,
+        )
+
+        await self._check_limit(
+            email_key,
+            settings.PASSWORD_RESET_EMAIL_RATE_LIMIT,
+            settings.PASSWORD_RESET_RATE_WINDOW_SECONDS,
+            detail,
         )

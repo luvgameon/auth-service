@@ -86,6 +86,7 @@ class AuthService:
         request: LoginRequest,
         ip_address: str | None = None,
         device_name: str | None = None,
+        user_agent: str | None = None,
         context: AuditContext | None = None,
     ) -> TokenResponse:
 
@@ -143,6 +144,7 @@ class AuthService:
                 user_id=user.id,
                 device_name=device_name,
                 ip_address=ip_address,
+                user_agent=user_agent,
                 context=context,
             )
 
