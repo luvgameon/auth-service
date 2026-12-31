@@ -5,6 +5,7 @@ from app.schemas.auth import LoginRequest, TokenResponse
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit_context import get_audit_context
 from app.db.session import get_db
 from app.schemas.user import UserRegisterRequest, UserResponse
 from app.services.auth_service import AuthService
@@ -14,6 +15,10 @@ from app.core.dependencies import AuthenticatedSession, get_authenticated_sessio
 from app.schemas.auth import RefreshTokenRequest, TokenResponse, LogoutResponse
 
 from app.services.token_service import TokenService
+from fastapi import Request
+
+from app.core.redis_client import get_redis_client
+from app.services.rate_limit_service import RateLimitService
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 
@@ -30,33 +35,66 @@ async def register_user(
     return await service.register_user(request)
 
 
-@router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK)
-async def login_user(request: LoginRequest, db: AsyncSession = Depends(get_db)):
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+)
+async def login_user(
+    request: LoginRequest,
+    http_request: Request,
+    db: AsyncSession = Depends(get_db),
+):
 
-    service = AuthService(db)
+    ip_address = http_request.client.host if http_request.client else "unknown"
 
-    return await service.login_user(request)
+    device_name = http_request.headers.get("user-agent", "unknown")[:255]
+
+    rate_limit_service = RateLimitService(get_redis_client())
+
+    await rate_limit_service.check_login_limits(
+        ip_address=ip_address,
+        email=request.email,
+    )
+
+    auth_service = AuthService(db)
+
+    return await auth_service.login_user(
+        request=request,
+        ip_address=ip_address,
+        device_name=device_name,
+        context=get_audit_context(http_request),
+    )
 
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh_token(
-    request: RefreshTokenRequest, db: AsyncSession = Depends(get_db)
+    request: RefreshTokenRequest,
+    http_request: Request,
+    db: AsyncSession = Depends(get_db),
 ):
 
     service = TokenService(db)
 
-    return await service.refresh_access_token(request.refresh_token)
+    return await service.refresh_access_token(
+        request.refresh_token,
+        context=get_audit_context(http_request),
+    )
 
 
 @router.post("/logout", response_model=LogoutResponse)
 async def logout(
+    http_request: Request,
     auth: Annotated[AuthenticatedSession, Depends(get_authenticated_session)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
 
     service = TokenService(db)
 
-    await service.logout(user_id=auth.user.id, session_id=auth.session_id)
+    await service.logout(
+        user_id=auth.user.id,
+        session_id=auth.session_id,
+        context=get_audit_context(http_request),
+    )
 
     return LogoutResponse(message="Logged out successfully")
 
